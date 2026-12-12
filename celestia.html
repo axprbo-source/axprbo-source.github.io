@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>celestia-craft</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+
+    body {
+      margin: 0;
+      padding: 12px;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background-color: #0f1219;
+      color: #f3f5f8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    header {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 1.5rem;
+    }
+
+    a.volver {
+      color: #8ab4f8;
+      text-decoration: none;
+      border: 1px solid #3c485e;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.9rem;
+    }
+
+    a.volver:hover {
+      background-color: #1c2433;
+    }
+
+    .instrucciones {
+      width: 100%;
+      max-width: 900px;
+      background-color: #181e2a;
+      border: 1px solid #2b3548;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      line-height: 1.4;
+      margin-bottom: 10px;
+    }
+
+    .hud {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      margin-bottom: 8px;
+    }
+
+    .stage-wrap {
+      position: relative;
+      width: 100%;
+      max-width: 900px;
+      border: 1px solid #2b3548;
+      border-radius: 8px;
+      overflow: hidden;
+      background-color: #101520;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 460px;
+    }
+
+    .banner-msg {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-weight: 700;
+      text-align: center;
+      pointer-events: none;
+      display: none;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.85);
+    }
+
+    #deathMsg {
+      top: 18%;
+      font-size: 1.15rem;
+      color: #ff5226;
+      background: rgba(15, 18, 25, 0.75);
+    }
+
+    #winMsg {
+      top: 42%;
+      font-size: 1.5rem;
+      color: #ffeb3b;
+      background: rgba(15, 18, 25, 0.85);
+    }
+
+    .touch-controls {
+      width: 100%;
+      max-width: 900px;
+      margin-top: 12px;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 8px;
+    }
+
+    .btn-group {
+      background: #181e2a;
+      border: 1px solid #2b3548;
+      border-radius: 8px;
+      padding: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .btn-group-title {
+      width: 100%;
+      text-align: center;
+      font-size: 0.75rem;
+      color: #94a3b8;
+    }
+
+    button.ctrl {
+      background: #253044;
+      color: #f8fafc;
+      border: 1px solid #3c4d6b;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      min-width: 44px;
+    }
+
+    button.ctrl:active {
+      background: #3b4d6e;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>celestia-craft</h1>
+    <a class="volver" href="https://tu-usuario.github.io">Volver a mi página</a>
+  </header>
+
+  <div class="instrucciones">
+    <strong>Cómo jugar:</strong> Avanza/retrocede con <b>W / S</b>, gira con <b>E / R</b>, desplázate con <b>A / D</b>, sube/baja con <b>Espacio / L</b>, cambia modo con <b>O</b> (<i>build</i>, <i>normal</i>, <i>spectator</i>), cambia cámara con <b>P</b> (<i>first</i>, <i>third</i>, <i>free</i>), construye/quita con <b>J / M</b>. Meta: llegar a la cima de la montaña 1 (bandera roja) evitando los pinchos.
+  </div>
+
+  <div class="hud">
+    <span id="hudPos">Pos: (10, 13, 2)</span>
+    <span id="hudDir">Ángulo: 0°</span>
+    <span id="hudMode">Modo: build</span>
+    <span id="hudCam">Cámara: first</span>
+  </div>
+
+  <div class="stage-wrap">
+    <canvas id="gameCanvas" width="900" height="460"></canvas>
+    <div id="deathMsg" class="banner-msg">¡Tocaste un pincho!</div>
+    <div id="winMsg" class="banner-msg">¡Llegaste a la cima!</div>
+  </div>
+
+  <div class="touch-controls" aria-label="Controles táctiles">
+    <div class="btn-group">
+      <div class="btn-group-title">Mover y girar</div>
+      <button class="ctrl" data-action="forward">W</button>
+      <button class="ctrl" data-action="back">S</button>
+      <button class="ctrl" data-action="left">A</button>
+      <button class="ctrl" data-action="right">D</button>
+      <button class="ctrl" data-action="turn_left">E ↺</button>
+      <button class="ctrl" data-action="turn_right">R ↻</button>
+    </div>
+    <div class="btn-group">
+      <div class="btn-group-title">Altura y bloques</div>
+      <button class="ctrl" data-action="up">Espacio ↑</button>
+      <button class="ctrl" data-action="down">L ↓</button>
+      <button class="ctrl" data-action="build">J +Bloque</button>
+      <button class="ctrl" data-action="destroy">M -Bloque</button>
+    </div>
+    <div class="btn-group">
+      <div class="btn-group-title">Modo y cámara</div>
+      <button class="ctrl" data-action="switch_mode">O Modo</button>
+      <button class="ctrl" data-action="switch_camera">P Cámara</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // Equivalente a game.py: constantes, posiciones de pinchos y cima
+    // =========================================================================
+    const PEAK_XY = new Set(["9,0", "10,0"]); // cima montana 1 (bandera roja)
+    const START_POS = [10, 13, 2]; // valle entre las dos montanas
+
+    const SPIKE_POSITIONS = [
+      // Montana 1
+      [5, 9, 4],
+      [3, 6, 6],
+      [9, 5, 6],
+      [15, 2, 8],
+      // Montana 2
+      [12, 25, 7],
+      [16, 27, 9],
+      [11, 30, 12],
+    ];
+
+    // =========================================================================
+    // Equivalente a map_gen.py: genera la matriz 20x42 de alturas (land.txt)
+    // =========================================================================
+    function generateLandMatrix() {
+      const W = 20;
+      const H = 42;
+      const g = Array.from({ length: H }, () => Array(W).fill(1));
+
+      function p(y, x, h) {
+        if (y >= 0 && y < H && x >= 0 && x < W) {
+          g[y][x] = h;
+        }
+      }
+
+      // MONTANA 1 (norte, y=0-9)
+      for (let y = 0; y < 10; y++) {
+        for (let x = 0; x < W; x++) {
+          g[y][x] = 8;
+        }
+      }
+      for (let x = 8; x < 12; x++) p(9, x, 2);
+      for (let x = 2; x < 10; x++) { p(8, x, 3); p(9, x, 3); }
+      for (let y = 5; y < 9; y++) {
+        const h = Math.min(3 + (8 - y), 5);
+        p(y, 2, h); p(y, 3, h);
+      }
+      for (let x = 2; x < 17; x++) { p(4, x, 5); p(5, x, 5); }
+      for (let y = 1; y < 5; y++) {
+        const h = Math.min(5 + (4 - y), 7);
+        p(y, 14, h); p(y, 15, h);
+      }
+      for (let x = 8; x < 16; x++) { p(0, x, 7); p(1, x, 7); }
+      p(0, 9, 8); p(0, 10, 8);
+
+      // VALLE (y=10-19)
+      for (let y = 10; y < 20; y++) {
+        for (let x = 0; x < W; x++) {
+          g[y][x] = 1;
+        }
+      }
+
+      // MONTANA 2 (sur, y=20-41)
+      const CX2 = 10, CY2 = 32, PEAK2 = 14;
+      for (let y = 20; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const dist = Math.max(Math.abs(x - CX2), Math.abs(y - CY2));
+          g[y][x] = Math.max(1, PEAK2 - dist);
+        }
+      }
+      for (let y = 24; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const dist = Math.max(Math.abs(x - CX2), Math.abs(y - CY2));
+          if (Math.max(1, PEAK2 - dist) >= 6) {
+            g[y][x] = 14;
+          }
+        }
+      }
+      for (let x = 9; x < 17; x++) { p(24, x, 6); p(25, x, 6); }
+      for (let y = 25; y < 30; y++) {
+        const h = 6 + (y - 25);
+        p(y, 15, h); p(y, 16, h);
+      }
+      for (let x = 6; x < 17; x++) { p(29, x, 10); p(30, x, 11); }
+      for (let y = 30; y < 33; y++) {
+        const h = 11 + (y - 30);
+        p(y, 6, h); p(y, 7, h);
+      }
+      p(32, 7, 13); p(32, 8, 13);
+      p(32, 9, 14); p(32, 10, 14);
+
+      return g;
+    }
+
+    // =========================================================================
+    // Equivalente a mapmanager.py: Mapmanager
+    // =========================================================================
+    class Mapmanager {
+      constructor() {
+        this.colors = [
+          "rgb(71, 41, 15)",    // z=0 tierra oscura
+          "rgb(51, 133, 20)",   // z=1 pasto
+          "rgb(122, 117, 112)", // z=2 piedra clara
+          "rgb(107, 102, 97)",  // z=3 piedra
+          "rgb(92, 87, 84)",    // z=4 piedra oscura
+          "rgb(102, 97, 92)",   // z=5 roca
+          "rgb(138, 130, 122)", // z=6 roca clara
+          "rgb(191, 186, 181)", // z=7 casi nieve
+          "rgb(237, 245, 250)", // z=8 nieve
+        ];
+        this.startNew();
+      }
+
+      startNew() {
+        this.blocks = new Set();
+        this.spikes = new Set();
+        this.flags = [];
+      }
+
+      posKey(pos) {
+        return `${Math.trunc(pos[0])},${Math.trunc(pos[1])},${Math.trunc(pos[2])}`;
+      }
+
+      addBlock(position) {
+        const x = Math.trunc(position[0]);
+        const y = Math.trunc(position[1]);
+        const z = Math.trunc(position[2]);
+        this.blocks.add(this.posKey([x, y, z]));
+      }
+
+      clear() {
+        this.startNew();
+      }
+
+      getColor(z) {
+        if (z < this.colors.length) {
+          return this.colors[z];
+        }
+        return this.colors[this.colors.length - 1];
+      }
+
+      loadLandFromMatrix(matrix) {
+        this.clear();
+        const H = matrix.length;
+        const W = matrix[0].length;
+        for (let y = 0; y < H; y++) {
+          for (let x = 0; x < W; x++) {
+            const topZ = parseInt(matrix[y][x], 10);
+            for (let z0 = 0; z0 <= topZ; z0++) {
+              this.addBlock([x, y, z0]);
+            }
+          }
+        }
+        return [W, H];
+      }
+
+      isEmpty(pos) {
+        const key = this.posKey(pos);
+        return !this.blocks.has(key);
+      }
+
+      findhighestEmpty(pos) {
+        const x = Math.trunc(pos[0]);
+        const y = Math.trunc(pos[1]);
+        let z = 1;
+        while (!this.isEmpty([x, y, z])) {
+          z += 1;
+        }
+        return [x, y, z];
+      }
+
+      addSpike(position) {
+        const x = Math.trunc(position[0]);
+        const y = Math.trunc(position[1]);
+        const z = Math.trunc(position[2]);
+        this.spikes.add(`${x},${y}`);
+        this.flags.push({ type: "spike", x, y, z });
+      }
+
+      isSpike(pos) {
+        return this.spikes.has(`${Math.trunc(pos[0])},${Math.trunc(pos[1])}`);
+      }
+
+      addFlag(position, cssColor) {
+        this.flags.push({
+          type: "flag",
+          x: position[0],
+          y: position[1],
+          z: position[2],
+          color: cssColor,
+        });
+      }
+
+      // Equivalente a buildBlock en mapmanager.py (elimina bloque exacto en pos)
+      buildBlock(pos) {
+        this.blocks.delete(this.posKey(pos));
+      }
+
+      // Equivalente a delBlock en mapmanager.py (elimina bloque más alto en x, y)
+      delBlock(position) {
+        const [x, y, z] = this.findhighestEmpty(position);
+        this.blocks.delete(this.posKey([x, y, z - 1]));
+      }
+    }
+
+    // =========================================================================
+    // Equivalente a hero.py: teclas y clase Hero
+    // =========================================================================
+    const KEY_SWITCH_CAMERA = "p";
+    const KEY_SWITCH_MODE = "o";
+    const KEY_BACK = "s";
+    const KEY_LEFT = "d";
+    const KEY_RIGHT = "a";
+    const KEY_FORWARD = "w";
+    const KEY_UP = " ";
+    const KEY_DOWN = "l";
+    const KEY_TURN_LEFT = "e";
+    const KEY_TURN_RIGHT = "r";
+    const KEY_BUILD = "j";
+    const KEY_DESTROY = "m";
+
+    class Hero {
+      constructor(pos, land) {
+        this.land = land;
+        this.mode = "build";
+        this.vuelomod = true;
+        this.x = pos[0];
+        this.y = pos[1];
+        this.z = pos[2];
+        this.h = 0; // heading en grados [0..359]
+        this.cameraOn = "first";
+        this.hidden = false;
+      }
+
+      changeView() {
+        if (this.cameraOn === "first") {
+          this.cameraOn = "third";
+        } else if (this.cameraOn === "third") {
+          this.cameraOn = "free";
+        } else {
+          this.cameraOn = "first";
+        }
+      }
+
+      getPos() {
+        return [Math.round(this.x), Math.round(this.y), Math.round(this.z)];
+      }
+
+      turn_left() {
+        this.h = (this.h + 5) % 360;
+      }
+
+      turn_right() {
+        this.h = (this.h - 5 + 360) % 360;
+      }
+
+      check_dir(angle) {
+        if (angle >= 0 && angle <= 20) return [0, -1];
+        if (angle >= 21 && angle <= 65) return [1, -1];
+        if (angle >= 66 && angle <= 110) return [1, 0];
+        if (angle >= 111 && angle <= 155) return [1, 1];
+        if (angle >= 156 && angle <= 200) return [0, 1];
+        if (angle >= 201 && angle <= 245) return [-1, 1];
+        if (angle >= 246 && angle <= 290) return [-1, 0];
+        if (angle >= 291 && angle <= 335) return [-1, -1];
+        return [0, -1];
+      }
+
+      look_at(angle) {
+        const x_from = Math.round(this.x);
+        const y_from = Math.round(this.y);
+        const z_from = Math.round(this.z);
+        const [dx, dy] = this.check_dir(angle);
+        return [x_from + dx, y_from + dy, z_from];
+      }
+
+      just_move(angle) {
+        const [nx, ny, nz] = this.look_at(angle);
+        this.x = nx;
+        this.y = ny;
+        this.z = nz;
+      }
+
+      try_move(angle) {
+        let pos = this.look_at(angle);
+        if (this.land.isEmpty(pos)) {
+          pos = this.land.findhighestEmpty(pos);
+          this.x = pos[0];
+          this.y = pos[1];
+          this.z = pos[2];
+        } else {
+          pos = [pos[0], pos[1], pos[2] + 1];
+          if (this.land.isEmpty(pos)) {
+            this.x = pos[0];
+            this.y = pos[1];
+            this.z = pos[2];
+          }
+        }
+      }
+
+      move_to(angle) {
+        if (this.mode === "normal") {
+          this.try_move(angle);
+        } else {
+          this.just_move(angle);
+        }
+      }
+
+      forward() {
+        const angle = this.h % 360;
+        this.move_to(angle);
+      }
+
+      back() {
+        const angle = (this.h + 180) % 360;
+        this.move_to(angle);
+      }
+
+      left() {
+        const angle = (this.h + 90) % 360;
+        this.move_to(angle);
+      }
+
+      right() {
+        const angle = (this.h + 270) % 360;
+        this.move_to(angle);
+      }
+
+      up() {
+        this.z = this.z + 1;
+      }
+
+      down() {
+        const new_z = this.z - 1;
+        const pos = [Math.round(this.x), Math.round(this.y), Math.round(new_z)];
+        if (this.mode === "spectator" || this.land.isEmpty(pos)) {
+          this.z = new_z;
+        }
+      }
+
+      respawn(pos) {
+        this.x = pos[0];
+        this.y = pos[1];
+        this.z = pos[2];
+      }
+
+      changeMode() {
+        if (this.mode === "build") {
+          this.mode = "normal";
+        } else if (this.mode === "normal") {
+          this.mode = "spectator";
+          this.hidden = true;
+        } else {
+          this.mode = "build";
+          this.hidden = false;
+        }
+      }
+
+      build() {
+        if (this.mode === "spectator") return;
+        const angle = this.h % 360;
+        const pos = this.look_at(angle);
+        if (this.mode === "build") {
+          this.land.addBlock(pos);
+        } else {
+          this.land.buildBlock(pos);
+        }
+      }
+
+      destroy() {
+        if (this.mode === "spectator") return;
+        const angle = this.h % 360;
+        const pos = this.look_at(angle);
+        this.land.delBlock(pos);
+      }
+    }
+
+    // =========================================================================
+    // Equivalente a game.py: Game y renderizado en canvas
+    // =========================================================================
+    class Game {
+      constructor() {
+        this.canvas = document.getElementById("gameCanvas");
+        this.ctx = this.canvas.getContext("2d");
+        this.deathEl = document.getElementById("deathMsg");
+        this.winEl = document.getElementById("winMsg");
+        this.hudPos = document.getElementById("hudPos");
+        this.hudDir = document.getElementById("hudDir");
+        this.hudMode = document.getElementById("hudMode");
+        this.hudCam = document.getElementById("hudCam");
+
+        this.won = false;
+        this.deathTimer = null;
+
+        this.land = new Mapmanager();
+        this.land.loadLandFromMatrix(generateLandMatrix());
+        this.hero = new Hero(START_POS, this.land);
+
+        for (const sp of SPIKE_POSITIONS) {
+          this.land.addSpike(sp);
+        }
+
+        // Bandera roja en cima montaña 1 y bandera azul en cima montaña 2
+        this.land.addFlag([10, 0, 8], "rgb(255, 26, 26)");
+        this.land.addFlag([10, 32, 14], "rgb(0, 89, 255)");
+
+        this.bindEvents();
+        this.render();
+      }
+
+      showDeathMsg() {
+        this.deathEl.style.display = "block";
+        if (this.deathTimer) {
+          clearTimeout(this.deathTimer);
+        }
+        this.deathTimer = setTimeout(() => {
+          this.deathEl.style.display = "none";
+          this.deathTimer = null;
+        }, 2000);
+      }
+
+      checkEvents() {
+        if (this.won) return;
+
+        const [hx, hy, hz] = this.hero.getPos();
+
+        // victoria: llegar a la cima de la montana 1
+        if (PEAK_XY.has(`${hx},${hy}`) && hz >= 9) {
+          this.won = true;
+          this.winEl.style.display = "block";
+          return;
+        }
+
+        // muerte: pisar un pincho
+        if (this.land.isSpike([hx, hy])) {
+          this.hero.respawn(START_POS);
+          this.showDeathMsg();
+        }
+      }
+
+      triggerAction(action) {
+        if (this.won && action !== "switch_camera") return;
+
+        switch (action) {
+          case "forward": this.hero.forward(); break;
+          case "back": this.hero.back(); break;
+          case "left": this.hero.left(); break;
+          case "right": this.hero.right(); break;
+          case "up": this.hero.up(); break;
+          case "down": this.hero.down(); break;
+          case "turn_left": this.hero.turn_left(); break;
+          case "turn_right": this.hero.turn_right(); break;
+          case "switch_camera": this.hero.changeView(); break;
+          case "switch_mode": this.hero.changeMode(); break;
+          case "build": this.hero.build(); break;
+          case "destroy": this.hero.destroy(); break;
+        }
+
+        this.checkEvents();
+        this.render();
+      }
+
+      bindEvents() {
+        window.addEventListener("keydown", (e) => {
+          const k = e.key.toLowerCase();
+          if (k === " ") e.preventDefault();
+
+          if (k === KEY_FORWARD) this.triggerAction("forward");
+          else if (k === KEY_BACK) this.triggerAction("back");
+          else if (k === KEY_LEFT) this.triggerAction("left");
+          else if (k === KEY_RIGHT) this.triggerAction("right");
+          else if (k === KEY_UP) this.triggerAction("up");
+          else if (k === KEY_DOWN) this.triggerAction("down");
+          else if (k === KEY_TURN_LEFT) this.triggerAction("turn_left");
+          else if (k === KEY_TURN_RIGHT) this.triggerAction("turn_right");
+          else if (k === KEY_SWITCH_CAMERA) this.triggerAction("switch_camera");
+          else if (k === KEY_SWITCH_MODE) this.triggerAction("switch_mode");
+          else if (k === KEY_BUILD) this.triggerAction("build");
+          else if (k === KEY_DESTROY) this.triggerAction("destroy");
+        });
+
+        document.querySelectorAll("button.ctrl").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            this.triggerAction(btn.dataset.action);
+          });
+        });
+      }
+
+      project(x, y, z, camX, camY, zoom) {
+        const dx = x - camX;
+        const dy = y - camY;
+        const screenX = this.canvas.width / 2 + (dx - dy) * zoom * 0.72;
+        const screenY = this.canvas.height / 2 + (dx + dy) * zoom * 0.42 - z * zoom * 0.55;
+        return [screenX, screenY];
+      }
+
+      render() {
+        const ctx = this.ctx;
+        ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+
+        const [hx, hy, hz] = this.hero.getPos();
+        this.hudPos.textContent = `Pos: (${hx}, ${hy}, ${hz})`;
+        this.hudDir.textContent = `Ángulo: ${this.hero.h}°`;
+        this.hudMode.textContent = `Modo: ${this.hero.mode}`;
+        this.hudCam.textContent = `Cámara: ${this.hero.cameraOn}`;
+
+        let camX = this.hero.x;
+        let camY = this.hero.y;
+        let zoom = 18;
+
+        if (this.hero.cameraOn === "third") {
+          const [dx, dy] = this.hero.check_dir(this.hero.h);
+          camX = this.hero.x - dx * 3;
+          camY = this.hero.y - dy * 3;
+          zoom = 15;
+        } else if (this.hero.cameraOn === "free") {
+          camX = 10;
+          camY = 20;
+          zoom = 10.5;
+        }
+
+        // Recolectar bloques visibles ordenados por profundidad (x + y + z)
+        const items = [];
+        for (const key of this.land.blocks) {
+          const [bx, by, bz] = key.split(",").map(Number);
+          if (Math.abs(bx - camX) <= 18 && Math.abs(by - camY) <= 18) {
+            items.push({ kind: "block", x: bx, y: by, z: bz, depth: bx + by + bz * 0.5 });
+          }
+        }
+
+        for (const item of this.land.flags) {
+          if (Math.abs(item.x - camX) <= 18 && Math.abs(item.y - camY) <= 18) {
+            items.push({ ...item, depth: item.x + item.y + item.z * 0.5 + 0.1 });
+          }
+        }
+
+        if (!this.hero.hidden) {
+          items.push({
+            kind: "hero",
+            x: this.hero.x,
+            y: this.hero.y,
+            z: this.hero.z,
+            depth: this.hero.x + this.hero.y + this.hero.z * 0.5 + 0.2,
+          });
+        }
+
+        items.sort((a, b) => a.depth - b.depth);
+
+        for (const obj of items) {
+          if (obj.kind === "block") {
+            const [sx, sy] = this.project(obj.x, obj.y, obj.z, camX, camY, zoom);
+            const size = zoom * 0.92;
+            ctx.fillStyle = this.land.getColor(obj.z);
+            ctx.fillRect(sx - size / 2, sy - size / 2, size, size);
+            ctx.strokeStyle = "rgba(0, 0, 0, 0.25)";
+            ctx.lineWidth = 1;
+            ctx.strokeRect(sx - size / 2, sy - size / 2, size, size);
+          } else if (obj.kind === "spike") {
+            const [sx, sy] = this.project(obj.x, obj.y, obj.z, camX, camY, zoom);
+            ctx.fillStyle = "rgb(255, 51, 0)";
+            ctx.beginPath();
+            ctx.moveTo(sx, sy - zoom * 0.65);
+            ctx.lineTo(sx - zoom * 0.3, sy + zoom * 0.15);
+            ctx.lineTo(sx + zoom * 0.3, sy + zoom * 0.15);
+            ctx.closePath();
+            ctx.fill();
+          } else if (obj.kind === "flag") {
+            const [sx, sy] = this.project(obj.x, obj.y, obj.z, camX, camY, zoom);
+            ctx.strokeStyle = "#d0d7de";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx, sy - zoom * 1.1);
+            ctx.stroke();
+
+            ctx.fillStyle = obj.color;
+            ctx.fillRect(sx, sy - zoom * 1.1, zoom * 0.55, zoom * 0.32);
+          } else if (obj.kind === "hero") {
+            const [sx, sy] = this.project(obj.x, obj.y, obj.z, camX, camY, zoom);
+            const r = Math.max(4, zoom * 0.28);
+            ctx.fillStyle = "#000000";
+            ctx.beginPath();
+            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            // Indicador de dirección hacia donde mira
+            const [dx, dy] = this.hero.check_dir(this.hero.h);
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + (dx - dy) * r * 1.3, sy + (dx + dy) * r * 0.9);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      new Game();
+    });
+  </script>
+</body>
+</html>
